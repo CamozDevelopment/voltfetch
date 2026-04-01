@@ -1,0 +1,78 @@
+{
+  "name": "@camozdevelopment/voltfetch",
+  "version": "0.2.0",
+  "description": "A secure, lightweight, edge-ready fetch client for TypeScript—retries, timeouts, caching, axios-friendly API, zero runtime dependencies.",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "author": "Camoz Development",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CamozDevelopment/voltfetch.git"
+  },
+  "bugs": {
+    "url": "https://github.com/CamozDevelopment/voltfetch/issues"
+  },
+  "homepage": "https://github.com/CamozDevelopment/voltfetch#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "fetch",
+    "http",
+    "client",
+    "typescript",
+    "edge",
+    "browser",
+    "bun",
+    "deno",
+    "cloudflare-workers",
+    "vercel-edge",
+    "axios-alternative",
+    "ky-alternative",
+    "ofetch",
+    "retry",
+    "timeout",
+    "security",
+    "camozdevelopment"
+  ],
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md",
+    "SECURITY.md",
+    "CHANGELOG.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint src test examples website/src",
+    "site:dev": "vite --config website/vite.config.ts",
+    "site:build": "vite build --config website/vite.config.ts",
+    "site:preview": "vite preview --config website/vite.config.ts",
+    "prepublishOnly": "npm run lint && npm run build && npm test"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.16.0",
+    "@types/node": "^22.10.1",
+    "eslint": "^9.16.0",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.0",
+    "vite": "^6.0.3",
+    "vitest": "^2.1.8"
+  }
+}

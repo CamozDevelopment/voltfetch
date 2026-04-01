@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="VoltFetch documentation — API reference, configuration, security, errors, and examples." />
+    <title>Documentation · VoltFetch</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <meta name="theme-color" content="#050508" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="site-header__inner">
+        <div class="header-row">
+          <a class="logo" href="./index.html">
+            <span class="logo__bolt" aria-hidden="true">⚡</span>
+            VoltFetch
+          </a>
+          <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-label="Menu">
+            Menu
+          </button>
+          <nav class="nav-desktop" aria-label="Main">
+            <a href="./index.html">Home</a>
+            <a href="./docs.html" aria-current="page">Documentation</a>
+            <a href="https://www.npmjs.com/package/@camozdevelopment/voltfetch" rel="noopener noreferrer">npm</a>
+            <a href="https://github.com/CamozDevelopment/voltfetch" rel="noopener noreferrer">GitHub</a>
+          </nav>
+        </div>
+        <nav class="nav-panel" data-nav-panel aria-label="Mobile">
+          <a href="./index.html">Home</a>
+          <a href="./docs.html">Documentation</a>
+          <a href="https://www.npmjs.com/package/@camozdevelopment/voltfetch" rel="noopener noreferrer">npm</a>
+          <a href="https://github.com/CamozDevelopment/voltfetch" rel="noopener noreferrer">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <div class="docs-layout">
+      <button type="button" class="docs-toggle" data-docs-toggle aria-expanded="false">On this page ▾</button>
+      <aside class="docs-sidebar" data-docs-sidebar>
+        <h2>Start</h2>
+        <a href="#introduction">Introduction</a>
+        <a href="#installation">Installation</a>
+        <a href="#quick-start">Quick start</a>
+        <a href="#axios-parity">Axios-style API</a>
+        <a href="#fetch-injection">Custom fetch</a>
+        <a href="#build-url">buildRequestUrl</a>
+
+        <h2>API</h2>
+        <a href="#create-client">createClient</a>
+        <a href="#http-methods">HTTP methods</a>
+        <a href="#request">request()</a>
+
+        <h2>Configuration</h2>
+        <a href="#client-config">Client options</a>
+        <a href="#per-request">Per-request options</a>
+        <a href="#hooks">Hooks</a>
+
+        <h2>Behavior</h2>
+        <a href="#retries">Retries &amp; backoff</a>
+        <a href="#timeouts">Timeouts</a>
+        <a href="#caching">Caching &amp; dedupe</a>
+        <a href="#redirects">Redirects</a>
+        <a href="#parsing">Response parsing</a>
+
+        <h2>Reference</h2>
+        <a href="#errors">VoltFetchError</a>
+        <a href="#security">Security</a>
+        <a href="#runtimes">Runtimes</a>
+        <a href="#exports">Package exports</a>
+        <a href="#limitations">Limitations</a>
+      </aside>
+
+      <article class="docs-main">
+        <h1>Documentation</h1>
+        <p>
+          VoltFetch is a TypeScript HTTP client built on the platform <code>fetch</code> API. It targets Node
+          18+, browsers, Bun, Deno, and edge runtimes without <code>axios</code> or <code>node-fetch</code>.
+        </p>
+
+        <h2 id="introduction">Introduction</h2>
+        <p>
+          The library exposes <code>createClient</code> to build a configured client instance, convenience
+          methods for common verbs, optional retries and timeouts, request/response/error hooks, optional
+          in-memory GET caching, in-flight deduplication, and security-related URL controls that operate on
+          parsed URLs and literal IP patterns (no DNS resolution in core).
+        </p>
+        <div class="callout">
+          <strong>Design goal:</strong> stay small, predictable, and safe to ship to edge workers and
+          serverless—while giving you ergonomics closer to a full client than raw <code>fetch</code>.
+        </div>
+
+        <h2 id="installation">Installation</h2>
+        <div class="code-block">
+          <div class="code-block__label">npm</div>
+          <pre><code>npm install @camozdevelopment/voltfetch</code></pre>
+        </div>
+        <p>
+          Requires an environment with global <code>fetch</code> (Node 18+, modern browsers, Workers, etc.).
+          The published package is <strong>ESM-only</strong>.
+        </p>
+
+        <h2 id="quick-start">Quick start</h2>
+        <div class="code-block">
+          <div class="code-block__label">TypeScript</div>
+          <pre><code>import { createClient, VoltFetchError } from "@camozdevelopment/voltfetch";
+
+const api = createClient({
+  baseURL: "https://api.example.com",
+  timeout: 5000,
+  retries: 2,
+  retryDelay: 300,
+  headers: { Accept: "application/json" },
+});
+
+const user = await api.get&lt;User&gt;("/users/me");
+await api.post("/posts", { title: "Hello" });</code></pre>
+        </div>
+
+        <h2 id="axios-parity">Axios-style API</h2>
+        <p>
+          VoltFetch mirrors common axios patterns so migrations are straightforward:
+        </p>
+        <ul>
+          <li>
+            <code>params</code> — merged after <code>query</code>; duplicate keys are overridden by
+            <code>params</code>.
+          </li>
+          <li><code>data</code> — alias for <code>body</code> when <code>body</code> is omitted.</li>
+          <li>
+            <code>paramsSerializer(merged)</code> — custom serialization for the merged query object.
+          </li>
+          <li>
+            <code>interceptors</code> — <code>{ request, response, error }</code> arrays; each channel runs
+            <strong>before</strong> the corresponding <code>hooks</code> entries on the same client.
+          </li>
+          <li><code>jsonStripUndefined</code> — remove <code>undefined</code> keys from plain JSON objects.</li>
+        </ul>
+
+        <h2 id="fetch-injection">Custom <code>fetch</code></h2>
+        <p>
+          Pass <code>fetch: myFetch</code> to <code>createClient</code> or override per request. The
+          implementation must match the standard <code>fetch(input, init)</code> signature. Use this for unit
+          tests, HTTP proxies, or environments that wrap global fetch.
+        </p>
+
+        <h2 id="build-url"><code>buildRequestUrl</code></h2>
+        <p>
+          Import <code>buildRequestUrl</code> to compute the final URL (including <code>defaultQuery</code>,
+          <code>query</code>, <code>params</code>, and optional <code>paramsSerializer</code>) without sending a
+          request—useful for logging, cache keys, or documentation.
+        </p>
+        <div class="code-block">
+          <div class="code-block__label">Example</div>
+          <pre><code>import { buildRequestUrl } from "@camozdevelopment/voltfetch";
+
+const href = buildRequestUrl("https://api.example.com", "/search", {
+  params: { q: "voltfetch", page: 2 },
+});</code></pre>
+        </div>
+
+        <h2 id="create-client">createClient</h2>
+        <p>
+          <code>createClient(config?: ClientConfig): VoltFetchClient</code> merges defaults with every request.
+          Relative paths require <code>baseURL</code>. The client may expose <code>cacheStore</code> when you
+          enable <code>cache: "memory"</code> (or after the first cached request lazily creates a store).
+        </p>
+
+        <h2 id="http-methods">HTTP methods</h2>
+        <p>All methods return a <code>Promise</code>. Generic type parameters describe the parsed body (except
+        <code>head</code> / <code>options</code> with <code>parseAs: "raw"</code>, which return
+        <code>Response</code>).</p>
+        <div class="docs-table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>Signature</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>get</code></td>
+                <td><code>get&lt;T&gt;(url, options?)</code></td>
+                <td>Idempotent; eligible for cache/dedupe defaults.</td>
+              </tr>
+              <tr>
+                <td><code>post</code></td>
+                <td><code>post&lt;T&gt;(url, body?, options?)</code></td>
+                <td>Objects are JSON-encoded; set <code>idempotent: true</code> to allow retries.</td>
+              </tr>
+              <tr>
+                <td><code>put</code> / <code>patch</code></td>
+                <td><code>put&lt;T&gt;(url, body?, options?)</code></td>
+                <td>Same body rules as <code>post</code>.</td>
+              </tr>
+              <tr>
+                <td><code>delete</code></td>
+                <td><code>delete&lt;T&gt;(url, options?)</code></td>
+                <td>Treated as idempotent for retry policy.</td>
+              </tr>
+              <tr>
+                <td><code>head</code></td>
+                <td><code>head(url, options?)</code></td>
+                <td>Forces <code>parseAs: "raw"</code>; returns <code>Response</code>.</td>
+              </tr>
+              <tr>
+                <td><code>options</code></td>
+                <td><code>options(url, options?)</code></td>
+                <td>Same as <code>head</code> for parsing behavior.</td>
+              </tr>
+              <tr>
+                <td><code>request</code></td>
+                <td><code>request&lt;T&gt;({ url, ... })</code></td>
+                <td>Lower-level; supply <code>method</code> and other options.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="request">request()</h2>
+        <p>
+          Use <code>api.request({ url: "/path", method: "POST", body: {...} })</code> when you build options
+          dynamically. <code>url</code> is required.
+        </p>
+
+        <h2 id="client-config">Client options</h2>
+        <p>These apply to every request unless overridden per call.</p>
+        <div class="docs-table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th>Option</th>
+                <th>Type</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>baseURL</code></td>
+                <td><code>string</code></td>
+                <td>Origin for relative URLs.</td>
+              </tr>
+              <tr>
+                <td><code>headers</code></td>
+                <td><code>HeadersInit</code></td>
+                <td>Merged with per-request headers.</td>
+              </tr>
+              <tr>
+                <td><code>timeout</code></td>
+                <td><code>number</code></td>
+                <td>Milliseconds; <code>0</code> disables.</td>
+              </tr>
+              <tr>
+                <td><code>retries</code></td>
+                <td><code>number</code></td>
+                <td><strong>Extra</strong> attempts after the first.</td>
+              </tr>
+              <tr>
+                <td><code>retryDelay</code></td>
+                <td><code>number | (attempt) =&gt; number</code></td>
+                <td>Base delay; exponential backoff between retries.</td>
+              </tr>
+              <tr>
+                <td><code>retryOn</code></td>
+                <td><code>number[] | fn</code></td>
+                <td>Status list (HTTP only) or function for full control.</td>
+              </tr>
+              <tr>
+                <td><code>cache</code></td>
+                <td><code>false | "memory"</code></td>
+                <td>In-memory GET cache with TTL.</td>
+              </tr>
+              <tr>
+                <td><code>cacheTTL</code></td>
+                <td><code>number</code></td>
+                <td>Cache lifetime in ms (default 5 minutes).</td>
+              </tr>
+              <tr>
+                <td><code>dedupe</code></td>
+                <td><code>boolean</code></td>
+                <td>Coalesce in-flight identical GETs.</td>
+              </tr>
+              <tr>
+                <td><code>parseJson</code></td>
+                <td><code>boolean</code></td>
+                <td>Infer JSON from <code>Content-Type</code> when <code>parseAs</code> omitted.</td>
+              </tr>
+              <tr>
+                <td><code>throwOnHTTPError</code></td>
+                <td><code>boolean</code></td>
+                <td>Throw <code>VoltFetchError</code> on failed status (unless <code>validateStatus</code>).</td>
+              </tr>
+              <tr>
+                <td><code>validateStatus</code></td>
+                <td><code>(status) =&gt; boolean</code></td>
+                <td>Override what counts as success (default 2xx).</td>
+              </tr>
+              <tr>
+                <td><code>allowedDomains</code></td>
+                <td><code>string[]</code></td>
+                <td>If set, host must match (supports <code>*.suffix</code>).</td>
+              </tr>
+              <tr>
+                <td><code>blockedDomains</code></td>
+                <td><code>string[]</code></td>
+                <td>Reject matching hosts.</td>
+              </tr>
+              <tr>
+                <td><code>blockPrivateIPs</code></td>
+                <td><code>boolean</code></td>
+                <td>Block literal private/local IPs and <code>localhost</code>.</td>
+              </tr>
+              <tr>
+                <td><code>maxResponseSize</code></td>
+                <td><code>number</code></td>
+                <td>Max body bytes; streams when <code>getReader</code> exists.</td>
+              </tr>
+              <tr>
+                <td><code>followRedirects</code></td>
+                <td><code>boolean</code></td>
+                <td>Manual follow with checks; <code>false</code> uses <code>redirect: "error"</code>.</td>
+              </tr>
+              <tr>
+                <td><code>maxRedirects</code></td>
+                <td><code>number</code></td>
+                <td>Maximum redirect hops.</td>
+              </tr>
+              <tr>
+                <td><code>defaultQuery</code></td>
+                <td><code>Record&lt;...&gt;</code></td>
+                <td>Query params merged into every URL; per-request <code>query</code> / <code>params</code> override keys.</td>
+              </tr>
+              <tr>
+                <td><code>fetch</code></td>
+                <td><code>typeof fetch</code></td>
+                <td>Custom <code>fetch</code> (tests, proxies). Per-request override supported.</td>
+              </tr>
+              <tr>
+                <td><code>interceptors</code></td>
+                <td><code>Interceptors</code></td>
+                <td><code>request</code> / <code>response</code> / <code>error</code> arrays; merged before <code>hooks</code>.</td>
+              </tr>
+              <tr>
+                <td><code>paramsSerializer</code></td>
+                <td><code>(merged) =&gt; string</code></td>
+                <td>Custom query string for merged params.</td>
+              </tr>
+              <tr>
+                <td><code>jsonStripUndefined</code></td>
+                <td><code>boolean</code></td>
+                <td>Omit <code>undefined</code> from plain JSON object bodies.</td>
+              </tr>
+              <tr>
+                <td><code>credentials</code></td>
+                <td><code>RequestCredentials</code></td>
+                <td>Forwarded to <code>fetch</code>.</td>
+              </tr>
+              <tr>
+                <td><code>mode</code></td>
+                <td><code>RequestMode</code></td>
+                <td>Forwarded to <code>fetch</code>.</td>
+              </tr>
+              <tr>
+                <td><code>hooks</code></td>
+                <td><code>Hooks</code></td>
+                <td><code>onRequest</code>, <code>onResponse</code>, <code>onError</code> arrays.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="per-request">Per-request options</h2>
+        <p>
+          Any client option can be overridden on a single call—including <code>fetch</code>,
+          <code>paramsSerializer</code>, and <code>jsonStripUndefined</code>. Common fields:
+          <code>query</code>, <code>params</code>, <code>body</code>, <code>data</code> (alias for
+          <code>body</code>), <code>parseAs</code>, <code>signal</code>, <code>auth</code>,
+          <code>idempotent</code>, <code>metadata</code>.
+        </p>
+        <p>
+          <strong>Body handling:</strong> plain objects become JSON; strings send as text; <code>FormData</code>,
+          <code>URLSearchParams</code>, <code>Blob</code>, <code>ArrayBuffer</code>, and typed arrays pass
+          through. <code>GET</code> and <code>HEAD</code> reject a body.
+        </p>
+
+        <h2 id="hooks">Hooks</h2>
+        <p>
+          <code>hooks.onRequest</code> runs after the URL and headers are prepared; mutate
+          <code>ctx.init.headers</code> (plain object after merge) or <code>ctx.options.headers</code> before the
+          request is sent. <code>onResponse</code> receives the final <code>Response</code> before parsing;
+          <code>onError</code> runs on failures.
+        </p>
+        <div class="code-block">
+          <div class="code-block__label">Example</div>
+          <pre><code>const api = createClient({
+  baseURL: "https://api.example.com",
+  hooks: {
+    onRequest: [
+      async (ctx) => {
+        const h = ctx.init.headers as Record&lt;string, string&gt;;
+        ctx.init.headers = { ...h, Authorization: "Bearer " + token };
+      },
+    ],
+  },
+});</code></pre>
+        </div>
+
+        <h2 id="retries">Retries &amp; backoff</h2>
+        <p>
+          By default, retries run for HTTP <strong>5xx</strong> and transport failures
+          (<code>NETWORK_ERROR</code>, <code>TIMEOUT</code>). Non-idempotent methods (<code>POST</code>,
+          <code>PATCH</code>, …) are <strong>not</strong> retried unless you set
+          <code>idempotent: true</code> on the request.
+        </p>
+        <p>
+          <code>retryOn</code> as a <strong>number array</strong> retries only those status codes (no automatic
+          network retries). Use a <strong>function</strong> for combined HTTP + transport logic, or import
+          <code>resolveRetryDecision</code> / <code>defaultRetryOn</code> to compose policies.
+        </p>
+        <p>
+          Delays use exponential backoff with jitter and respect <code>Retry-After</code> when present (seconds
+          or HTTP-date).
+        </p>
+
+        <h2 id="timeouts">Timeouts</h2>
+        <p>
+          Implemented with <code>AbortController</code> and a timer that is cleared when the request completes
+          or fails. Each retry uses a fresh controller. User <code>signal</code> is linked so external abort still
+          works.
+        </p>
+
+        <h2 id="caching">Caching &amp; dedupe</h2>
+        <p>
+          <strong>Cache:</strong> keyed by method, full URL, and a small set of vary headers (e.g.
+          <code>authorization</code>, <code>accept</code>). Only <code>GET</code> is cached. Use
+          <code>api.cacheStore?.clear()</code> or <code>delete(key)</code> to invalidate.
+        </p>
+        <p>
+          <strong>Dedupe:</strong> when enabled, concurrent identical GETs share one underlying promise and one
+          parse. Settled entries are removed from the in-flight map.
+        </p>
+
+        <h2 id="redirects">Redirects</h2>
+        <p>
+          With <code>followRedirects: true</code>, VoltFetch follows 3xx responses manually, re-runs URL safety
+          checks on each target, enforces <code>maxRedirects</code>, and removes <code>Authorization</code> and
+          <code>Cookie</code> when the origin changes.
+        </p>
+
+        <h2 id="parsing">Response parsing</h2>
+        <p>
+          If <code>parseAs</code> is omitted, JSON is used when <code>Content-Type</code> suggests JSON;
+          otherwise text. <code>parseAs: "raw"</code> returns the <code>Response</code> without reading the
+          body. <code>maxResponseSize</code> is enforced using <code>Content-Length</code> when possible, then a
+          streaming reader when available.
+        </p>
+
+        <h2 id="errors">VoltFetchError</h2>
+        <p>Thrown (or normalized) for failures. Useful fields:</p>
+        <ul>
+          <li><code>code</code> — <code>TIMEOUT</code>, <code>NETWORK_ERROR</code>, <code>SECURITY_ERROR</code>,
+          <code>HTTP_ERROR</code>, <code>ABORT</code>, <code>RESPONSE_SIZE_EXCEEDED</code>,
+          <code>REDIRECT_ERROR</code>, <code>UNKNOWN</code></li>
+          <li><code>status</code>, <code>data</code>, <code>response</code> for HTTP errors</li>
+          <li><code>isTimeout</code>, <code>isNetworkError</code>, <code>isAbort</code>, <code>isHTTPError</code></li>
+          <li><code>VoltFetchError.fromUnknown(err)</code> for normalization</li>
+        </ul>
+
+        <h2 id="security">Security</h2>
+        <ul>
+          <li><strong>Protocols:</strong> only <code>http:</code> and <code>https:</code>.</li>
+          <li><strong>Allow/block lists</strong> match the request host (patterns like <code>*.api.example.com</code>).</li>
+          <li><strong>Private IPs</strong> apply to <em>literal</em> hostnames in the URL (e.g. <code>127.0.0.1</code>, RFC1918, IPv6 ULA/link-local patterns). Resolving <code>evil.com</code> to a private IP is not blocked without DNS—document this for your threat model.</li>
+          <li><strong>Redirects</strong> strip sensitive headers on cross-origin hops.</li>
+        </ul>
+
+        <h2 id="runtimes">Runtimes</h2>
+        <p>
+          Any environment with <code>fetch</code>: Node 18+, browsers, Bun, Deno, Cloudflare Workers, Vercel Edge.
+          Pass <code>fetch</code> to <code>createClient</code> or per request to substitute the default
+          <code>globalThis.fetch</code>.
+        </p>
+
+        <h2 id="exports">Package exports</h2>
+        <div class="code-block">
+          <div class="code-block__label">Named exports</div>
+          <pre><code>import voltfetch, {
+  createClient,
+  VoltFetchError,
+  buildRequestUrl,
+  mergeQueryLayers,
+  stringifyQuery,
+  stripUndefinedDeep,
+  createMemoryCache,
+  MemoryCacheStore,
+  buildAuthHeaders,
+  createAuthHeaders,
+  mergeHooks,
+  defaultRetryOn,
+  parseRetryAfter,
+  resolveRetryDecision,
+  assertUrlSafe,
+  isPrivateOrLocalHost,
+} from "@camozdevelopment/voltfetch";</code></pre>
+        </div>
+        <p>The default export is an alias of <code>createClient</code>.</p>
+
+        <h2 id="limitations">Limitations</h2>
+        <ul>
+          <li>No first-class upload progress (not provided by Fetch across runtimes).</li>
+          <li>ESM-only; no CommonJS entry.</li>
+          <li>SSRF defenses are URL/literal-IP based; use additional controls for untrusted URL input in high-risk deployments.</li>
+        </ul>
+
+        <p style="margin-top: 2rem">
+          <a class="btn btn--primary" href="./index.html">← Back to home</a>
+        </p>
+      </article>
+    </div>
+
+    <footer class="site-footer">
+      <p>MIT License · <a href="./index.html">VoltFetch</a></p>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

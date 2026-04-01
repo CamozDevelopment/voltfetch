@@ -1,0 +1,10 @@
+src/
+test/
+examples/
+coverage/
+*.config.ts
+eslint.config.js
+tsconfig.json
+.gitignore
+.vscode/
+*.log
